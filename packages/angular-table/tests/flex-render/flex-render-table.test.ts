@@ -405,6 +405,54 @@ describe('FlexRenderDirective', () => {
     expect(callExpandRender).toHaveBeenCalledTimes(1)
     expect(buttonEl.nativeElement.innerHTML).toEqual(' Expanded ')
   })
+
+  test('Support conditional component switching with flexRenderComponent', async () => {
+    const componentType = signal<'badge' | 'text'>('badge')
+
+    const columns = [
+      {
+        id: 'status',
+        header: 'Status',
+        cell: ({ row }: any) => {
+          const type = componentType()
+          if (type === 'badge') {
+            return flexRenderComponent(TestBadgeComponent, {
+              inputs: { status: row.original.title },
+            })
+          }
+          return flexRenderComponent(TestTextComponent, {
+            inputs: { text: row.original.title },
+          })
+        },
+      },
+    ] satisfies Array<ColumnDef<typeof stockFeatures, TestData>>
+
+    const { fixture, dom } = createTestTable(defaultData, columns)
+
+    const row = dom.getBodyRow(0)!
+    const firstCell = row.querySelector('td')!
+
+    // Initially render badge component
+    expect(firstCell.querySelector('app-test-badge')).toBeTruthy()
+    expect(firstCell.querySelector('app-test-text')).toBeFalsy()
+    expect(firstCell.textContent).toEqual('My title')
+
+    // Switch to text component
+    componentType.set('text')
+    await fixture.whenRenderingDone()
+
+    // Badge should be destroyed and text component should be created
+    expect(firstCell.querySelector('app-test-badge')).toBeFalsy()
+    expect(firstCell.querySelector('app-test-text')).toBeTruthy()
+    expect(firstCell.textContent).toEqual('My title')
+
+    // Switch back to badge
+    componentType.set('badge')
+    await fixture.whenRenderingDone()
+
+    expect(firstCell.querySelector('app-test-badge')).toBeTruthy()
+    expect(firstCell.querySelector('app-test-text')).toBeFalsy()
+  })
 })
 
 function expectPrimitiveValueIs(
@@ -545,4 +593,17 @@ class TestBadgeComponent {
     injectFlexRenderContext<CellContext<typeof stockFeatures, TestData, any>>()
 
   readonly status = input.required<string>()
+}
+
+@Component({
+  selector: 'app-test-text',
+  template: `<span>{{ text() }}</span>`,
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TestTextComponent {
+  readonly context =
+    injectFlexRenderContext<CellContext<typeof stockFeatures, TestData, any>>()
+
+  readonly text = input.required<string>()
 }

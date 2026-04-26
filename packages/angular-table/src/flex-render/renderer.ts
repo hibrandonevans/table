@@ -261,6 +261,12 @@ export class FlexViewRenderer<
       const { kind: previousKind } = this.#renderView.previousContent
       if (latestContent.kind !== previousKind) {
         this.#renderFlags |= FlexRenderFlags.ContentChanged
+      } else if (latestContent.kind === 'flexRenderComponent' && previousKind === 'flexRenderComponent') {
+        const previousComponent = this.#renderView.previousContent as Extract<FlexRenderTypedContent, { kind: 'flexRenderComponent' }>
+        const currentComponent = latestContent as Extract<FlexRenderTypedContent, { kind: 'flexRenderComponent' }>
+        if (previousComponent.content.component !== currentComponent.content.component) {
+          this.#renderFlags |= FlexRenderFlags.ContentChanged
+        }
       }
     }
     this.#update()

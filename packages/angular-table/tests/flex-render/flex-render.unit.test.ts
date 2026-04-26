@@ -162,6 +162,67 @@ describe('FlexRenderDirective', () => {
 
     expect(fixture.nativeElement.textContent).toEqual('Updated value')
   })
+
+  test('should switch between different flexRenderComponent types', async () => {
+    @Component({
+      template: `Component A: {{ context.value }}`,
+      standalone: true,
+    })
+    class ComponentA {
+      context = injectFlexRenderContext<{ value: string }>()
+    }
+
+    @Component({
+      template: `Component B: {{ context.value }}`,
+      standalone: true,
+    })
+    class ComponentB {
+      context = injectFlexRenderContext<{ value: string }>()
+    }
+
+    @Component({
+      template: `
+        <ng-container *flexRender="getContent(); props: context(); let renderValue">
+          <div [innerHTML]="renderValue"></div>
+        </ng-container>
+      `,
+      standalone: true,
+      imports: [FlexRender],
+    })
+    class ConditionalRenderComponent {
+      readonly useComponentA = input(true)
+      readonly context = input.required<{ value: string }>()
+
+      getContent = () => {
+        if (this.useComponentA()) {
+          return flexRenderComponent(ComponentA)
+        }
+        return flexRenderComponent(ComponentB)
+      }
+    }
+
+    const fixture = TestBed.createComponent(ConditionalRenderComponent)
+    setFixtureSignalInputs(fixture, {
+      useComponentA: true,
+      context: { value: 'test' },
+    })
+    fixture.detectChanges()
+
+    expect(fixture.nativeElement.textContent).toContain('Component A: test')
+    expect(fixture.nativeElement.querySelector('div')).toBeDefined()
+
+    // Switch to component B
+    setFixtureSignalInput(fixture, 'useComponentA', false)
+    fixture.detectChanges()
+
+    expect(fixture.nativeElement.textContent).toContain('Component B: test')
+
+    // Switch back to component A
+    setFixtureSignalInput(fixture, 'useComponentA', true)
+    fixture.detectChanges()
+
+    expect(fixture.nativeElement.textContent).toContain('Component A: test')
+  })
 })
 
 @Component({

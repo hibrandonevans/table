@@ -148,8 +148,8 @@ export class FlexRenderComponentView extends FlexRenderView<
         // so instead of recreating the entire view, we will only update the current view
         if (this.view.eqType(this.content.content)) {
           this.view.update(this.content.content)
+          this.view.markAsDirty()
         }
-        this.view.markAsDirty()
         break
       }
     }
